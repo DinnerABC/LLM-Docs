@@ -2,7 +2,7 @@
 
 > **Language**: [简体中文](../../native-metal/TODO_TRACKER.md) | English
 
-- **Last Updated**: 2026-12-14
+- **Last Updated**: 2026-12-29
 - **Hardware Safety Limit**: Use only RAM `fastboot boot` and read-only TWRP `dd` on `sheng`; flashing or erasing UFS is strictly prohibited
 - **Hardware Baseline**: Xiaomi Pad 6S Pro (`sheng`, 8 / 12 GiB, SM8550-AB, Adreno 740 `chip_id=0x43050a01`, `3048×2032 @ 120 Hz`), macOS 27.3 `26C5035r`
 - **Key Boot Args**: `gpu-metal=1 fb-gpu=1 fb-bgra=1 gpu-dcvs=1 gpu-addon=1 gpu-owned-coherent=1 ci-mps=0` (default `gpu_backend = "native"`); see [NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md](NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md) for the 120 Hz benchmark suite
@@ -12,6 +12,20 @@
 ---
 
 ## 1. Current Overall Status
+
+### 2026-12-29 A740 ordering and sheng panel updates
+
+**In progress**. Both PRs are unmerged drafts. Host tests cover the revisions below. A release build and device retest of these revisions are pending.
+
+| Code and test evidence | Main baseline | PR head |
+| --- | --- | --- |
+| [UniXNU/NativeMetal#153](https://github.com/UniXNU/NativeMetal/pull/153) | `19d7e705ad716b3659908a7bc2eb7536de0b65e0` | `e162c42b09488876d561613ec1917f41334bc88a` |
+| [UniXNU/UniXNU-sheng#355](https://github.com/UniXNU/UniXNU-sheng/pull/355) | `f9d82c2b3be6e389939aa3fb9094ac328827cbf7` | `e18bbc7b6ed740e3e2dde65067ee8d80dbb55b47` |
+
+- **NativeMetal**. Writes to buffers declared through `useResource:` must remain visible across serial dispatches that switch argument tables. A740 framebuffer fetch in GMEM also needs ordering between overlapping primitives in one draw. Both new assertions failed on the control and passed with the fixes. C++ ASan/UBSan and the Objective-C++ filters `serial_declared`, `compute` and `dispatch` passed. The full suite failed on a 512-byte BC texture readback at offset one. The isolated test reproduced the failure on the baseline with only build fixes.
+- **DPU**. GopFramebuffer `9c23b508` and SM8550 `e595ea04` were pinned. Three layers remain the default. Use `dpu-layers=4` for the dedicated cursor. With DP idle, the host model recorded 960 register writes for 240 combined linear RGB desktop rotations and cursor moves versus 19920 with forced full programming. Register state matched frame by frame. Other cases covered three-slot video translation, NV12/P010 mixer crossings, remapping and dual-link latches. `[dpu9 motion]` counts submissions. Check `latched` deltas in `[dpu9 layers]` for panel confirmation.
+- **Earlier device comparison**. Xiaomi Pad 6S Pro, 12 GiB, Adreno 740, macOS 27.3 `26C5035r`, internal panel at 120 Hz. In three alternating comparisons on an earlier build, the control passed 8/10 checks each time and both ordering fixes together passed 10/10 each time. Updating a header and showing the pointer again on the same offline page still produced speckles in Chrome 159. Safari 27.3 did not reproduce them. Full boot arguments and frame latency percentiles were not recorded for this comparison. Neither an FPS gain nor the cause of the artifacts can be inferred.
+- **Next**. Isolate the BC readback failure, repeat both ordering tests on the listed revisions and compare dragging and wake with three and four layers. Use `dpu-layers=1` for the single-layer control. Revert the compute or draw ordering commit separately to isolate regressions.
 
 ### Desktop Rendering and Core App Correctness Convergence (Phase 3 / Phase 4 Functional Closure)
 

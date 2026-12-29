@@ -2,7 +2,7 @@
 
 > **Language**: 简体中文 | [English](../en/native-metal/TODO_TRACKER.md)
 
-- **更新时间**：2026-12-14
+- **更新时间**：2026-12-29
 - **硬件安全限制**：`sheng` 仅使用 RAM `fastboot boot` 与只读 TWRP `dd`，禁止刷写或擦写 UFS
 - **适用实机基线**：Xiaomi Pad 6S Pro（`sheng`，8 / 12 GiB，SM8550-AB，Adreno 740 `chip_id=0x43050a01`，`3048×2032 @ 120 Hz`），macOS 27.3 `26C5035r`
 - **关键启动参数**：`gpu-metal=1 fb-gpu=1 fb-bgra=1 gpu-dcvs=1 gpu-addon=1 gpu-owned-coherent=1 ci-mps=0`（默认 `gpu_backend = "native"`）；120 Hz 实机基准详见 [NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md](NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md)
@@ -12,6 +12,20 @@
 ---
 
 ## 1. 当前总体状态
+
+### 2026-12-29 A740 执行顺序和 sheng 内屏更新
+
+**进行中**. 两个 PR 都是草稿, 均未合并. 当前提交已做主机测试, 尚未用这两个提交构建发布镜像或在平板上复测.
+
+| 代码及验证记录 | 主线基准 | PR 提交 |
+| --- | --- | --- |
+| [UniXNU/NativeMetal#153](https://github.com/UniXNU/NativeMetal/pull/153) | `19d7e705ad716b3659908a7bc2eb7536de0b65e0` | `e162c42b09488876d561613ec1917f41334bc88a` |
+| [UniXNU/UniXNU-sheng#355](https://github.com/UniXNU/UniXNU-sheng/pull/355) | `f9d82c2b3be6e389939aa3fb9094ac328827cbf7` | `e18bbc7b6ed740e3e2dde65067ee8d80dbb55b47` |
+
+- **NativeMetal**. 串行计算通过 `useResource:` 声明可写缓冲区后, 即使下一次派发切换参数表, 仍需保证写入可见. A740 在 GMEM 中读取颜色附件时, 同一次绘制中的重叠图元也需要排序. 新增的两项断言在对照代码上都失败, 修复后通过. C++ ASan/UBSan 及 Objective-C++ 的 `serial_declared`, `compute`, `dispatch` 筛选测试通过. 完整套件在 BC 纹理偏移 1 字节的 512 字节读回处失败. 仅修复编译问题的基准能单独复现该失败.
+- **DPU**. 固定 GopFramebuffer `9c23b508` 和 SM8550 `e595ea04`. 默认三层. `dpu-layers=4` 可用专用光标层. 在 DP 未启用的主机模拟中, 240 次线性 RGB 桌面换缓冲区与光标移动合并提交产生 960 次寄存器写入, 强制完整配置为 19920 次. 逐帧寄存器状态一致. 另测了三层视频平移, NV12/P010 跨分屏边界, 映射变化和双链路锁存. `[dpu9 motion]` 统计提交, 面板确认使用 `[dpu9 layers]` 的 `latched` 增量.
+- **早期实机对照**. 小米平板 6S Pro, 12 GiB, Adreno 740, macOS 27.3 `26C5035r`, 内屏 120 Hz. 较早构建的三组交替测试中, 原驱动每次通过 8/10 项, 两项排序修复一起启用时每次通过 10/10 项. 在同一离线页面更新标题和重新显示指针时, Chrome 159 仍出现局部斑点, Safari 27.3 未复现. 本次对照未记录完整启动参数和帧延迟分位数. 无法据此推算帧率提升或确定花屏原因.
+- **下一步**. 单独排查 BC 读回, 用上述提交复测两项排序, 比较三层和四层的拖动与唤醒. 用 `dpu-layers=1` 对照单层, 分别回退计算或绘制顺序提交以隔离回归.
 
 ### 桌面渲染与核心应用正确性收敛（Phase 3 / Phase 4 功能闭环）
 

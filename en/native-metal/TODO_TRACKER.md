@@ -2,7 +2,7 @@
 
 > **Language**: [简体中文](../../native-metal/TODO_TRACKER.md) | English
 
-- **Last Updated**: 2026-12-29
+- **Last Updated**: 2026-12-30
 - **Hardware Safety Limit**: Use only RAM `fastboot boot` and read-only TWRP `dd` on `sheng`; flashing or erasing UFS is strictly prohibited
 - **Hardware Baseline**: Xiaomi Pad 6S Pro (`sheng`, 8 / 12 GiB, SM8550-AB, Adreno 740 `chip_id=0x43050a01`, `3048×2032 @ 120 Hz`), macOS 27.3 `26C5035r`
 - **Key Boot Args**: `gpu-metal=1 fb-gpu=1 fb-bgra=1 gpu-dcvs=1 gpu-addon=1 gpu-owned-coherent=1 ci-mps=0` (default `gpu_backend = "native"`); see [NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md](NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md) for the 120 Hz benchmark suite
@@ -12,6 +12,38 @@
 ---
 
 ## 1. Current Overall Status
+
+### 2026-12-30 A740 texture barriers and SYSMEM clears
+
+**In progress**. The code PR is an unmerged draft. The PR head passed host tests. Device results cover the same two changes in a combined driver build with a different barrier baseline.
+
+| Code and test evidence | Main baseline | PR head |
+| --- | --- | --- |
+| [UniXNU/NativeMetal#155](https://github.com/UniXNU/NativeMetal/pull/155) | `46e522aa14d1ee44737b507b442fb0204e431352` | `9cb2f089fa59112ed365e947c16dce049f1a1a4b` |
+
+- **WindowServer**. On SM8550 (Adreno 740), macOS 27.3 (26C5035r), the yellow and green window controls split into partial rings with `Apple4=YES`. All nine rounds used raw `CASDFLayer` rendering. Rounds 1 and 2 restored the rings by disabling five Core Animation compute optimizations, then only `CA_DISABLE_COMPUTE_BLUR`. Round 3 restored them with `BlurStateCompute` active and driver optimizations disabled. Round 4 used inline commit, synchronous `commitAndWaitUntilSubmitted` and disabled FastSync. Round 5 disabled only FastSync. Both passed.
+- **Texture barrier**. Round 6 disabled six FastSync optimizations. Round 7 narrowed the successful group to `CS_TEX_UCHE`, `HAZARD_SP` and `UBWC_UCHE`. Disabling only `HAZARD_SP` in round 8 still gave broken rings (yellow `0,48,51`, green `0,56,111`). In round 9 `NATIVE_METAL_DISABLE_CS_TEX_UCHE=1` alone restored both rings without visible lag. In `cpp/pm4-a740/src/ib_writer.cpp`, the texture branch of `cs_to_cs_buf` skipped TPL1/UCHE invalidation after `NM_DIRTY_IMAGE_WRITE`. The A740 change keeps `Apple4`, `BlurStateCompute`, FastSync and the buffer path (`resource_hints & 4u`) enabled.
+
+| Raw probe pixel counts | `showForWindow:` | `after_began=1` |
+| --- | --- | --- |
+| Round 9, texture fix alone | `1:1088,310,2114 2:1088,314,2118` | `1:837,359,1890 2:1074,409,2199` |
+| Combined build, `REND_RC=0` | `1:1088,310,2114 2:1088,314,2118` | `1:837,358,1889 2:1074,408,2198` |
+
+- **Chrome 159**. Slow visual checks still showed speckles in the navigation bar, tabs and text with the texture fix alone. Disabling all of FastSync cleared them. The remaining comparisons kept the texture fix enabled.
+
+| Additional optimizations disabled | Chrome 159 result |
+| --- | --- |
+| `LOOKAHEAD` and `SCOPED_EVENT_SIGNAL`, separately and together | Speckles |
+| `FAST_CCU_BARRIER` alone | Speckles |
+| `HAZARD_SP`, `SHADER_UCHE`, `INDIRECT_CLEAN_ONLY`, `SCOPED_FENCE` together | Speckles |
+| `CACHE_CLEAN_ONLY`, `EXACT_DIRTY_DOMAINS`, `FAST_SUBMIT_END`, `FAST_STATIC_INIT` together | Speckles |
+| `NATIVE_METAL_DISABLE_FAST_CLEAR_SYNC=1` alone | Clean |
+| Fast clear sync and `FAST_CCU_BARRIER` together | Clean twice |
+
+- **Clear barrier**. A2D `CP_BLIT` dirties `NM_DIRTY_CCU_COLOR | NM_DIRTY_BLIT_CACHE`. The short path in `ib_writer.cpp` → `emit_a740_sysmem_clear_sync()` dropped the blit dirty bit without resolving the blit cache. A740 now uses `emit_a740_barrier(true, true, true)` by default in the PR. Both [overrides](../m2v/GPU_BOOT_ARGS_REFERENCE.md) accept `0` to restore the corresponding shortcut. A750 defaults are unchanged.
+- **Combined device check**. With no temporary diagnostic flags, the raw probe passed and Chrome 159 was clean without overrides. Safari and Finder window controls rendered correctly. Desktop interaction stayed smooth. Full boot arguments and frame timings were not recorded.
+- **Host**. `python3 tools/run_cpp_tests.py` exited 0 under ASan/UBSan with defaults, fast clear restored, both shortcuts restored and FastSync disabled. `pm4_a740_test` passed in all four modes. The optional `cffdump` check was skipped because the tool was unavailable. Docker `hygiene` and `nativemetal-rust` passed.
+- **Next**. Retest the PR head on hardware. Vary `CCU_RESOLVE_CLEAN`, `CACHE_CLEAN` and `CACHE_INVALIDATE7` independently under the same Chrome workload to find the smallest safe sequence.
 
 ### 2026-12-29 A740 ordering and sheng panel updates
 

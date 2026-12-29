@@ -2,7 +2,7 @@
 
 > **Language**: 简体中文 | [English](../en/native-metal/TODO_TRACKER.md)
 
-- **更新时间**：2026-12-29
+- **更新时间**：2026-12-30
 - **硬件安全限制**：`sheng` 仅使用 RAM `fastboot boot` 与只读 TWRP `dd`，禁止刷写或擦写 UFS
 - **适用实机基线**：Xiaomi Pad 6S Pro（`sheng`，8 / 12 GiB，SM8550-AB，Adreno 740 `chip_id=0x43050a01`，`3048×2032 @ 120 Hz`），macOS 27.3 `26C5035r`
 - **关键启动参数**：`gpu-metal=1 fb-gpu=1 fb-bgra=1 gpu-dcvs=1 gpu-addon=1 gpu-owned-coherent=1 ci-mps=0`（默认 `gpu_backend = "native"`）；120 Hz 实机基准详见 [NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md](NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md)
@@ -12,6 +12,38 @@
 ---
 
 ## 1. 当前总体状态
+
+### 2026-12-30 A740 纹理屏障和 SYSMEM 清屏
+
+**进行中**. 代码 PR 仍为草稿, 尚未合并. PR 提交已通过主机测试. 实机验证使用含这两项改动的驱动构建, 其余屏障代码与主线基准有差异.
+
+| 代码及验证记录 | 主线基准 | PR 提交 |
+| --- | --- | --- |
+| [UniXNU/NativeMetal#155](https://github.com/UniXNU/NativeMetal/pull/155) | `46e522aa14d1ee44737b507b442fb0204e431352` | `9cb2f089fa59112ed365e947c16dce049f1a1a4b` |
+
+- **WindowServer**. SM8550 (Adreno 740), macOS 27.3 (26C5035r). 开启 `Apple4=YES` 时, 黄色和绿色窗口按钮出现断环. 9 轮二分均直接渲染原生 `CASDFLayer`. 第 1 轮关闭 5 项 Core Animation 计算优化, 第 2 轮仅设置 `CA_DISABLE_COMPUTE_BLUR`, 均恢复正常. 第 3 轮保留 `BlurStateCompute`, 关闭驱动优化后恢复正常. 第 4 轮使用内联提交, 同步执行 `commitAndWaitUntilSubmitted` 并关闭 FastSync. 第 5 轮仅关闭 FastSync, 两轮均正常.
+- **纹理屏障**. 第 6 轮关闭 6 项 FastSync 优化, 第 7 轮缩小到 `CS_TEX_UCHE`, `HAZARD_SP` 和 `UBWC_UCHE`, 均正常. 第 8 轮仅关闭 `HAZARD_SP` 仍有断环 (黄 `0,48,51`, 绿 `0,56,111`). 第 9 轮仅设置 `NATIVE_METAL_DISABLE_CS_TEX_UCHE=1` 即恢复完整圆环, 无可见卡顿. `cpp/pm4-a740/src/ib_writer.cpp` 中 `cs_to_cs_buf` 的纹理分支在 `NM_DIRTY_IMAGE_WRITE` 后跳过了 TPL1/UCHE 失效操作. A740 修复保留 `Apple4`, `BlurStateCompute`, FastSync 和缓冲区快速路径 (`resource_hints & 4u`).
+
+| 原生探针像素计数 | `showForWindow:` | `after_began=1` |
+| --- | --- | --- |
+| 第 9 轮, 仅修复纹理屏障 | `1:1088,310,2114 2:1088,314,2118` | `1:837,359,1890 2:1074,409,2199` |
+| 两项修复同时启用, `REND_RC=0` | `1:1088,310,2114 2:1088,314,2118` | `1:837,358,1889 2:1074,408,2198` |
+
+- **Chrome 159**. 慢速分段目视对照中, 仅修复纹理屏障时导航栏, 标签栏和文字仍有雪花. 关闭整个 FastSync 后雪花消失. 以下对照均保留纹理屏障修复.
+
+| 额外关闭的优化 | Chrome 159 结果 |
+| --- | --- |
+| `LOOKAHEAD` 和 `SCOPED_EVENT_SIGNAL` 分别关闭或同时关闭 | 仍有雪花 |
+| 仅关闭 `FAST_CCU_BARRIER` | 仍有雪花 |
+| 同时关闭 `HAZARD_SP`, `SHADER_UCHE`, `INDIRECT_CLEAN_ONLY`, `SCOPED_FENCE` | 仍有雪花 |
+| 同时关闭 `CACHE_CLEAN_ONLY`, `EXACT_DIRTY_DOMAINS`, `FAST_SUBMIT_END`, `FAST_STATIC_INIT` | 仍有雪花 |
+| 仅设置 `NATIVE_METAL_DISABLE_FAST_CLEAR_SYNC=1` | 无雪花 |
+| 同时关闭快速清屏同步和 `FAST_CCU_BARRIER` | 两次均无雪花 |
+
+- **清屏屏障**. A2D `CP_BLIT` 置脏 `NM_DIRTY_CCU_COLOR | NM_DIRTY_BLIT_CACHE`. `ib_writer.cpp` 的 `emit_a740_sysmem_clear_sync()` 快速路径未清理 blit 缓存就清除了脏标记. PR 中 A740 默认改用 `emit_a740_barrier(true, true, true)`. 两个[环境变量](../m2v/GPU_BOOT_ARGS_REFERENCE.md) 均可设为 `0` 恢复对应快速路径. A750 默认行为不变.
+- **实机复核**. 同时启用两项修复, 无临时诊断开关. 原生探针通过, Chrome 159 无环境变量覆盖时无雪花. Safari 和 Finder 窗口按钮显示正常, 桌面交互流畅. 未记录完整启动参数和帧耗时.
+- **主机**. `python3 tools/run_cpp_tests.py` 在默认, 恢复快速清屏, 恢复两条快速路径和关闭 FastSync 四种模式下均退出 0. `pm4_a740_test` 均通过 ASan/UBSan. 因缺少 `cffdump` 跳过可选的包解码核对. Docker `hygiene` 和 `nativemetal-rust` 通过.
+- **下一步**. 在实机上复测 PR 提交. 用相同的 Chrome 场景分别对照 `CCU_RESOLVE_CLEAN`, `CACHE_CLEAN` 和 `CACHE_INVALIDATE7`, 确认保证正确性所需的最小事件组合.
 
 ### 2026-12-29 A740 执行顺序和 sheng 内屏更新
 

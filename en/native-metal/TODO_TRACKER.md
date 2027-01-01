@@ -23,8 +23,8 @@ Pending upstream review against UniXNU/NativeMetal `90c350e100bfe0d0b0a9c9de296e
 | [#168](https://github.com/UniXNU/NativeMetal/pull/168) | [#167](https://github.com/UniXNU/NativeMetal/pull/167) | `3b9942eea1f3ca6c090e7aa9ae57979aabb7205a` |
 | [#169](https://github.com/UniXNU/NativeMetal/pull/169) | [#168](https://github.com/UniXNU/NativeMetal/pull/168) | `7817b94a0929cfc28476114d5b5c4d606d2b06e4` |
 | [#170](https://github.com/UniXNU/NativeMetal/pull/170) | [#169](https://github.com/UniXNU/NativeMetal/pull/169) | `4092583cb6eff58ac50ca9cd0e19f466a9b6175a` |
-| [increment](https://github.com/DinnerABC/NativeMetal/compare/796ad3fb3847a1c7212b1ad874b7786df7aa5a87...f956295612ef78bdba7b54d042205b3571617394) | [#167](https://github.com/UniXNU/NativeMetal/pull/167) | `f956295612ef78bdba7b54d042205b3571617394` |
-| [increment](https://github.com/DinnerABC/NativeMetal/compare/3b9942eea1f3ca6c090e7aa9ae57979aabb7205a...7069f7597e1d976e65351033fbd5b39fc41a02f4) | [#168](https://github.com/UniXNU/NativeMetal/pull/168) | `7069f7597e1d976e65351033fbd5b39fc41a02f4` |
+| [#186](https://github.com/UniXNU/NativeMetal/pull/186) | [#167](https://github.com/UniXNU/NativeMetal/pull/167) | `f956295612ef78bdba7b54d042205b3571617394` |
+| [#187](https://github.com/UniXNU/NativeMetal/pull/187) | [#168](https://github.com/UniXNU/NativeMetal/pull/168) | `7069f7597e1d976e65351033fbd5b39fc41a02f4` |
 
 - Queue admission limits exposed a missing slot transfer when moving a recording between queues. An empty commit reported out-of-memory before its wait was satisfied. Reserve on the destination before releasing the source slot. The regression requires feedback to wait for the shared event.
 - Feedback uses driver times from the first and last accepted recordings. Tables snapshot descriptor limits, with at most 31 buffers, 128 textures and 16 samplers. See [process settings](../m2v/GPU_BOOT_ARGS_REFERENCE.md).

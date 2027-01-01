@@ -23,8 +23,8 @@
 | [#168](https://github.com/UniXNU/NativeMetal/pull/168) | [#167](https://github.com/UniXNU/NativeMetal/pull/167) | `3b9942eea1f3ca6c090e7aa9ae57979aabb7205a` |
 | [#169](https://github.com/UniXNU/NativeMetal/pull/169) | [#168](https://github.com/UniXNU/NativeMetal/pull/168) | `7817b94a0929cfc28476114d5b5c4d606d2b06e4` |
 | [#170](https://github.com/UniXNU/NativeMetal/pull/170) | [#169](https://github.com/UniXNU/NativeMetal/pull/169) | `4092583cb6eff58ac50ca9cd0e19f466a9b6175a` |
-| [increment](https://github.com/DinnerABC/NativeMetal/compare/796ad3fb3847a1c7212b1ad874b7786df7aa5a87...f956295612ef78bdba7b54d042205b3571617394) | [#167](https://github.com/UniXNU/NativeMetal/pull/167) | `f956295612ef78bdba7b54d042205b3571617394` |
-| [increment](https://github.com/DinnerABC/NativeMetal/compare/3b9942eea1f3ca6c090e7aa9ae57979aabb7205a...7069f7597e1d976e65351033fbd5b39fc41a02f4) | [#168](https://github.com/UniXNU/NativeMetal/pull/168) | `7069f7597e1d976e65351033fbd5b39fc41a02f4` |
+| [#186](https://github.com/UniXNU/NativeMetal/pull/186) | [#167](https://github.com/UniXNU/NativeMetal/pull/167) | `f956295612ef78bdba7b54d042205b3571617394` |
+| [#187](https://github.com/UniXNU/NativeMetal/pull/187) | [#168](https://github.com/UniXNU/NativeMetal/pull/168) | `7069f7597e1d976e65351033fbd5b39fc41a02f4` |
 
 - 变更动机：上游加入队列容量限制后，Metal 4 从录制队列转交命令缓冲时未转移计数。空提交提前返回内存不足。现在先预留目标槽，再释放原槽。回归测试要求共享事件达到目标值后才触发反馈。
 - 反馈使用首个和末个已接受命令缓冲的驱动时间。参数表按描述符限制绑定，缓冲、纹理和采样器上限分别为 31、128 和 16。默认策略及开关见[进程变量](../m2v/GPU_BOOT_ARGS_REFERENCE.md)。

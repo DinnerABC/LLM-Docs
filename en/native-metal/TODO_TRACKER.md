@@ -123,3 +123,5 @@
 - [ ] **PERF-12 (Memory pressure governance and Phase 6 long-soak acceptance)**
   - Progress status: Pending
   - Scope: Trim BO pools, staging arenas, and IOSurface import LRUs proactively under memory pressure; complete Phase 6 acceptance on `sheng` (10 min idle `wired ≤ +128 MiB`, 100 app launch/close cycles `≤ +256 MiB`, 2 h mixed soak, 100 injected GPU resets, WebGL/WebGPU, and H.264/HEVC/P010 playback).
+
+- Local sheng 2077@d3395957 integration: image/deployment passed, desktop session reached; runtime no_rp/BoundsOverflow errors observed; [record](SHENG_2077_BUILD.md).

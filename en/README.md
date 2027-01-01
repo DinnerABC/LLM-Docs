@@ -24,3 +24,5 @@ This repository stores development guides, architecture roadmaps, boot-arg refer
 - [native-metal/MACOS_METAL_BUNDLE_CONTRACT.md](native-metal/MACOS_METAL_BUNDLE_CONTRACT.md): macOS 27.3 `arm64e` standalone Metal Bundle discovery and signing contract, private SPI list, kernel ABI, Vulkan-free shader compilation chain, and Rust PAC symbol remapping
 - [native-metal/M2V_REFERENCE_BASELINE.md](native-metal/M2V_REFERENCE_BASELINE.md): Measured `m2v` performance, CPU breakdown, memory/BO, app compatibility, and 120 Hz system pitfall reference baseline for NativeGPU development
 - [native-metal/NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md](native-metal/NATIVE_METAL_BRINGUP_REPORT_2026-11-30.md): `NativeAdrenoMetalV2` `bot-debug` bringup and `nm01–nm04a` 120 Hz optimization report, code-review closure, and local CDC video recording usage
+
+- [sheng 2077 local integration and observed runtime errors](native-metal/SHENG_2077_BUILD.md)

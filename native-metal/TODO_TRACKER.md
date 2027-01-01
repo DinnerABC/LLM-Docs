@@ -123,3 +123,5 @@
 - [ ] **PERF-12（内存压力治理与 Phase 6 长稳验收）**
   - 进度状态：待处理
   - 内容：完善 BO 池、Staging 与 IOSurface 导入 LRU 在内存压力下的主动裁剪；在 `sheng` 上完成 Phase 6 验收（空闲 10 min `wired ≤ +128 MiB`、100 次应用开关 `≤ +256 MiB`、2 小时混压、100 次 GPU reset 注入恢复、WebGL/WebGPU 与 H.264/HEVC/P010 视频播放）。
+
+- 本地 sheng 2077@d3395957：构建、部署及桌面会话通过；观察到 no_rp/BoundsOverflow 报错，功能验收未通过；见[记录](SHENG_2077_BUILD.md)。
